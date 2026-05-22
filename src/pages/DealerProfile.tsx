@@ -37,18 +37,26 @@ export default function DealerProfile() {
   const [leadCarId, setLeadCarId] = useState("");
   const [leadSubmitting, setLeadSubmitting] = useState(false);
 
+  // Check if id is numeric (legacy route) or slug string
+  const isNumericId = !!id && !isNaN(Number(id));
+  const isSlugId = !!id && !isNumericId && !slug; // non-numeric id treated as slug
+
   // Use slug route if available, otherwise fall back to ID
   const slugQuery = trpc.dealer.getBySlug.useQuery(
-    { slug: slugOrId },
-    { enabled: !!slugOrId && slugOrId.length > 0 && !!slug }
+    { slug: slug || "" },
+    { enabled: !!slug && slug.length > 0 }
+  );
+  const fallbackSlugQuery = trpc.dealer.getBySlug.useQuery(
+    { slug: id || "" },
+    { enabled: isSlugId }
   );
   const idQuery = trpc.dealer.getById.useQuery(
     { id: Number(id) },
-    { enabled: !!id && !isNaN(Number(id)) && !slug }
+    { enabled: isNumericId }
   );
 
-  const dealer = slugQuery.data || idQuery.data;
-  const isLoading = slugQuery.isLoading || idQuery.isLoading;
+  const dealer = slugQuery.data || fallbackSlugQuery.data || idQuery.data;
+  const isLoading = slugQuery.isLoading || fallbackSlugQuery.isLoading || idQuery.isLoading;
 
   // Redirect old /dealer/:id to new slug URL
   useEffect(() => {
