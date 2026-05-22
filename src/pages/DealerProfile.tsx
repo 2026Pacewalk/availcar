@@ -10,7 +10,8 @@ import CarCard from "@/components/CarCard";
 import {
   MapPin, Phone, Mail, Clock, Shield, Star, Car, Calendar,
   MessageCircle, ArrowRight, CheckCircle, Store, Eye, Navigation,
-  Map, User, Building2, Route, ExternalLink, X, Send
+  Map, User, Building2, Route, ExternalLink, X, Send, Share2,
+  Copy, Check, XIcon, Facebook, Twitter, Linkedin, MailIcon
 } from "lucide-react";
 
 function maskPhone(phone: string): string {
@@ -24,9 +25,99 @@ function maskEmail(email: string): string {
   return `${u[0]}*****@${d}`;
 }
 
+/* ─── Share Catalog Component ─── */
+function ShareCatalog({ dealerName, city, slug, canonicalUrl, logo }: { dealerName: string; city: string; slug: string; canonicalUrl: string; logo?: string }) {
+  const [show, setShow] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const { showToast } = useToast();
+
+  const text = `Check out ${dealerName}'s car catalog in ${city} on Availcar!`;
+  const encodedText = encodeURIComponent(text);
+  const encodedUrl = encodeURIComponent(canonicalUrl);
+
+  const shareOptions = [
+    { name: "WhatsApp", icon: MessageCircle, color: "bg-green-500 hover:bg-green-600", url: `https://wa.me/?text=${encodedText}%20${encodedUrl}` },
+    { name: "Facebook", icon: Facebook, color: "bg-blue-600 hover:bg-blue-700", url: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}` },
+    { name: "Twitter / X", icon: Twitter, color: "bg-gray-900 hover:bg-black", url: `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}` },
+    { name: "Telegram", icon: Send, color: "bg-sky-500 hover:bg-sky-600", url: `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}` },
+    { name: "LinkedIn", icon: Linkedin, color: "bg-blue-700 hover:bg-blue-800", url: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}` },
+    { name: "Email", icon: MailIcon, color: "bg-red-500 hover:bg-red-600", url: `mailto:?subject=${encodeURIComponent(`${dealerName} - Used Car Catalog`)}&body=${encodedText}%0A%0A${encodedUrl}` },
+    { name: "SMS", icon: MessageCircle, color: "bg-amber-500 hover:bg-amber-600", url: `sms:?body=${encodedText}%20${encodedUrl}` },
+  ];
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(canonicalUrl).then(() => {
+      setCopied(true);
+      showToast("Link copied to clipboard!", "success");
+      setTimeout(() => setCopied(false), 3000);
+    }).catch(() => showToast("Failed to copy link", "error"));
+  };
+
+  const handleNativeShare = async () => {
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: `${dealerName} - Car Catalog`, text, url: canonicalUrl });
+      } catch { /* user cancelled */ }
+    } else {
+      setShow(true);
+    }
+  };
+
+  return (
+    <>
+      {/* Share Button */}
+      <Button onClick={handleNativeShare} variant="outline" className="w-full border-[#F97316] text-[#F97316] hover:bg-orange-50 rounded-xl gap-2">
+        <Share2 className="w-4 h-4" /> Share Catalog
+      </Button>
+
+      {/* Share Modal */}
+      {show && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setShow(false)}>
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-gray-900">Share Catalog</h3>
+              <button onClick={() => setShow(false)} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-400" /></button>
+            </div>
+
+            {/* Dealer Preview */}
+            <div className="flex items-center gap-3 bg-gray-50 rounded-xl p-3 mb-4">
+              <div className="w-12 h-12 rounded-lg bg-white overflow-hidden shrink-0">
+                <img src={logo || "/cars/default-car.jpg"} alt={dealerName} className="w-full h-full object-cover" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-gray-900 truncate">{dealerName}</p>
+                <p className="text-xs text-gray-500">{city}</p>
+              </div>
+            </div>
+
+            {/* Social Share Grid */}
+            <div className="grid grid-cols-4 gap-3 mb-4">
+              {shareOptions.map(opt => (
+                <a key={opt.name} href={opt.url} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-1 group">
+                  <div className={`w-12 h-12 ${opt.color} text-white rounded-xl flex items-center justify-center transition-transform group-hover:scale-105`}>
+                    <opt.icon className="w-5 h-5" />
+                  </div>
+                  <span className="text-[10px] text-gray-600">{opt.name}</span>
+                </a>
+              ))}
+            </div>
+
+            {/* Copy Link */}
+            <div className="flex items-center gap-2 bg-gray-50 rounded-xl p-2">
+              <input type="text" value={canonicalUrl} readOnly className="flex-1 bg-transparent text-xs text-gray-600 outline-none px-2 truncate" />
+              <button onClick={handleCopy} className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${copied ? "bg-green-500 text-white" : "bg-[#F97316] text-white hover:bg-[#ea580c]"}`}>
+                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 export default function DealerProfile() {
   const { city, slug, id } = useParams<{ city?: string; slug?: string; id?: string }>();
-  const slugOrId = slug || id || "";
   const navigate = useNavigate();
   const { showToast } = useToast();
   const [revealed, setRevealed] = useState(false);
@@ -37,11 +128,9 @@ export default function DealerProfile() {
   const [leadCarId, setLeadCarId] = useState("");
   const [leadSubmitting, setLeadSubmitting] = useState(false);
 
-  // Check if id is numeric (legacy route) or slug string
   const isNumericId = !!id && !isNaN(Number(id));
-  const isSlugId = !!id && !isNumericId && !slug; // non-numeric id treated as slug
+  const isSlugId = !!id && !isNumericId && !slug;
 
-  // Use slug route if available, otherwise fall back to ID
   const slugQuery = trpc.dealer.getBySlug.useQuery(
     { slug: slug || "" },
     { enabled: !!slug && slug.length > 0 }
@@ -58,7 +147,6 @@ export default function DealerProfile() {
   const dealer = slugQuery.data || fallbackSlugQuery.data || idQuery.data;
   const isLoading = slugQuery.isLoading || fallbackSlugQuery.isLoading || idQuery.isLoading;
 
-  // Redirect old /dealer/:id to new slug URL
   useEffect(() => {
     if (dealer && id && !isNaN(Number(id)) && dealer.slug && !slug) {
       navigate(`/dealer/${slugify(dealer.city)}/${dealer.slug}`, { replace: true });
@@ -100,7 +188,6 @@ export default function DealerProfile() {
     const mode = contactVisibility.data || "after_lead";
     if (mode === "always" || revealed) { setRevealed(true); return; }
     if (mode === "never") { showToast("Contact details are hidden.", "info"); return; }
-    // after_lead mode
     setShowLeadForm(true);
   };
 
@@ -136,7 +223,7 @@ export default function DealerProfile() {
       postalCode: dealer.pincode,
     },
     image: dealer.logo || undefined,
-    priceRange: "₹₹",
+    priceRange: "\u20b9\u20b9",
     areaServed: dealer.city,
   };
 
@@ -153,7 +240,6 @@ export default function DealerProfile() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* SEO */}
       <title>{seoTitle}</title>
       <meta name="description" content={seoDesc} />
       <link rel="canonical" href={canonicalUrl} />
@@ -180,31 +266,58 @@ export default function DealerProfile() {
         </ol>
       </nav>
 
-      {/* Header Section */}
       <div className="max-w-6xl mx-auto px-4">
-        {/* Cover Image */}
-        <div className="relative rounded-2xl overflow-hidden bg-gray-200 h-48 md:h-64 mb-4">
-          <img src={dealer.coverImage || "https://images.unsplash.com/photo-1562141989-c5c79ac8f576?w=1200&q=80"} alt={`${dealer.dealerName} showroom`} className="w-full h-full object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-          <div className="absolute bottom-4 left-4 md:bottom-6 md:left-6 flex items-end gap-4">
-            <div className="w-16 h-16 md:w-20 md:h-20 rounded-xl bg-white p-1 shadow-lg">
-              <img src={dealer.logo || "/cars/default-car.jpg"} alt={dealer.dealerName} className="w-full h-full object-cover rounded-lg" />
+        {/* ─── COVER IMAGE ─── */}
+        <div className="relative rounded-2xl overflow-hidden bg-gray-200 h-48 md:h-72 mb-0">
+          {dealer.coverImage ? (
+            <img src={dealer.coverImage} alt={`${dealer.dealerName} showroom`} className="w-full h-full object-cover" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-gray-700 via-gray-600 to-gray-800 flex items-center justify-center">
+              <div className="text-center">
+                <Store className="w-16 h-16 text-gray-400 mx-auto mb-2" />
+                <p className="text-gray-400 text-sm font-medium">{dealer.dealerName}</p>
+                <p className="text-gray-500 text-xs">Showroom</p>
+              </div>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl md:text-2xl font-bold text-white">{dealer.dealerName}</h1>
-                {dealer.verified && <Shield className="w-5 h-5 text-blue-400" />}
+          )}
+          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+
+          {/* Dealer Info Overlay */}
+          <div className="absolute bottom-4 left-4 md:bottom-6 md:left-6 flex items-end gap-4">
+            {/* Logo */}
+            <div className="w-18 h-18 md:w-22 md:h-22 rounded-2xl bg-white p-1.5 shadow-xl shrink-0">
+              {dealer.logo ? (
+                <img src={dealer.logo} alt={dealer.dealerName} className="w-16 h-16 md:w-20 md:h-20 object-contain rounded-xl" onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+              ) : (
+                <div className="w-16 h-16 md:w-20 md:h-20 rounded-xl bg-[#F97316]/10 flex items-center justify-center">
+                  <Store className="w-8 h-8 md:w-10 md:h-10 text-[#F97316]" />
+                </div>
+              )}
+            </div>
+            <div className="pb-1">
+              <div className="flex items-center gap-2 mb-1">
+                <h1 className="text-xl md:text-2xl font-bold text-white drop-shadow">{dealer.dealerName}</h1>
+                {dealer.verified && <Shield className="w-5 h-5 text-blue-400 shrink-0" />}
               </div>
               <p className="text-white/80 text-sm flex items-center gap-1"><MapPin className="w-3.5 h-3.5" /> {dealer.city}{dealer.state ? `, ${dealer.state}` : ""}</p>
+              {dealer.plan && (
+                <span className={`inline-block mt-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wide ${
+                  dealer.plan === "premium" ? "bg-[#F97316] text-white" :
+                  dealer.plan === "featured" ? "bg-amber-500 text-white" :
+                  "bg-gray-500/60 text-white"
+                }`}>{dealer.plan}</span>
+              )}
             </div>
           </div>
+
+          {/* Featured badge top right */}
           {dealer.plan === "featured" && (
-            <span className="absolute top-3 right-3 bg-[#F97316] text-white text-xs font-bold px-3 py-1 rounded-full">Featured</span>
+            <span className="absolute top-3 right-3 bg-[#F97316] text-white text-xs font-bold px-3 py-1 rounded-full shadow">Featured</span>
           )}
         </div>
 
-        {/* Stats Row */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        {/* ─── STATS ROW ─── */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 my-6">
           {[
             { label: "Active Listings", value: dealer.availableCount || 0, icon: Car },
             { label: "Cars Sold", value: dealer.soldCount || 0, icon: CheckCircle },
@@ -219,8 +332,20 @@ export default function DealerProfile() {
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">
-          {/* Left: About + Contact + Map */}
+          {/* LEFT COLUMN */}
           <div className="lg:col-span-1 space-y-4">
+            {/* Share Catalog */}
+            <div className="bg-white rounded-xl border border-gray-200 p-4">
+              <h3 className="font-semibold text-gray-900 mb-3 flex items-center gap-2"><Share2 className="w-4 h-4 text-[#F97316]" /> Share Catalog</h3>
+              <ShareCatalog
+                dealerName={dealer.dealerName}
+                city={dealer.city}
+                slug={dealer.slug}
+                canonicalUrl={canonicalUrl}
+                logo={dealer.logo}
+              />
+            </div>
+
             {/* About */}
             {dealer.about && (
               <div className="bg-white rounded-xl border border-gray-200 p-4">
@@ -237,7 +362,7 @@ export default function DealerProfile() {
                 <div className="space-y-3">
                   <div className="flex items-center gap-3"><Phone className="w-4 h-4 text-gray-400 shrink-0" /><div><p className="text-xs text-gray-500">Phone</p><p className="text-sm font-medium text-gray-900">+91 {dealer.mobile}</p></div></div>
                   {dealer.whatsappNumber && (
-                    <div className="flex items-center gap-3"><MessageCircle className="w-4 h-4 text-green-500 shrink-0" /><div><p className="text-xs text-gray-500">MessageCircle</p><p className="text-sm font-medium text-gray-900">+91 {dealer.whatsappNumber}</p></div></div>
+                    <div className="flex items-center gap-3"><MessageCircle className="w-4 h-4 text-green-500 shrink-0" /><div><p className="text-xs text-gray-500">WhatsApp</p><p className="text-sm font-medium text-gray-900">+91 {dealer.whatsappNumber}</p></div></div>
                   )}
                   <div className="flex items-center gap-3"><Mail className="w-4 h-4 text-gray-400 shrink-0" /><div><p className="text-xs text-gray-500">Email</p><p className="text-sm font-medium text-gray-900">{dealer.email}</p></div></div>
                   {dealer.workingHours && (
@@ -252,7 +377,6 @@ export default function DealerProfile() {
                 </div>
               )}
 
-              {/* Action Buttons */}
               <div className="space-y-2 mt-4">
                 <Button onClick={handleRevealContact} className="w-full bg-[#F97316] hover:bg-[#ea580c] text-white rounded-xl gap-2">
                   <Phone className="w-4 h-4" /> Contact Dealer
@@ -260,13 +384,13 @@ export default function DealerProfile() {
                 {revealed && dealer.whatsappNumber && (
                   <a href={`https://wa.me/91${dealer.whatsappNumber}`} target="_blank" rel="noopener noreferrer" className="block">
                     <Button variant="outline" className="w-full border-green-500 text-green-600 hover:bg-green-50 rounded-xl gap-2">
-                      <MessageCircle className="w-4 h-4" /> MessageCircle Dealer
+                      <MessageCircle className="w-4 h-4" /> WhatsApp Dealer
                     </Button>
                   </a>
                 )}
                 {!revealed && (
                   <Button onClick={handleRevealContact} variant="outline" className="w-full border-green-500 text-green-600 hover:bg-green-50 rounded-xl gap-2">
-                    <MessageCircle className="w-4 h-4" /> MessageCircle Dealer
+                    <MessageCircle className="w-4 h-4" /> WhatsApp Dealer
                   </Button>
                 )}
                 <Button onClick={handleRevealContact} variant="outline" className="w-full border-gray-300 text-gray-600 hover:bg-gray-50 rounded-xl gap-2">
@@ -324,7 +448,7 @@ export default function DealerProfile() {
             )}
           </div>
 
-          {/* Right: Cars List */}
+          {/* RIGHT COLUMN — Cars */}
           <div className="lg:col-span-2">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2"><Car className="w-5 h-5 text-[#F97316]" /> Available Cars <span className="text-sm font-normal text-gray-500">({dealer.availableCount || 0})</span></h2>
@@ -343,7 +467,7 @@ export default function DealerProfile() {
               </div>
             )}
 
-            {/* Similar Dealers Nearby */}
+            {/* Nearby Dealers */}
             {dealer.nearbyDealers && dealer.nearbyDealers.length > 0 && (
               <div className="mt-8">
                 <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2"><Store className="w-5 h-5 text-[#F97316]" /> Similar Dealers in {dealer.city}</h2>
@@ -351,7 +475,13 @@ export default function DealerProfile() {
                   {dealer.nearbyDealers.map((d: any) => (
                     <a key={d.id} href={`/dealer/${slugify(d.city)}/${d.slug}`} className="bg-white rounded-xl border border-gray-200 p-3 flex items-center gap-3 hover:shadow-md transition-all">
                       <div className="w-12 h-12 rounded-lg bg-gray-100 overflow-hidden shrink-0">
-                        <img src={d.logo || "/cars/default-car.jpg"} alt={d.dealerName} className="w-full h-full object-cover" />
+                        {d.logo ? (
+                          <img src={d.logo} alt={d.dealerName} className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full bg-[#F97316]/10 flex items-center justify-center">
+                            <Store className="w-5 h-5 text-[#F97316]" />
+                          </div>
+                        )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold text-gray-900 truncate">{d.dealerName}</p>
