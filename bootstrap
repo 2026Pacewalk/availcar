@@ -1,4 +1,32 @@
 #!/bin/bash
 cd /code
 
-echo "[boots
+echo "[bootstrap] Starting Availcar deployment..."
+
+# Install dependencies if needed
+if [ ! -d "node_modules" ]; then
+  echo "[bootstrap] Installing dependencies..."
+  npm install --production=false 2>&1
+fi
+
+# Ensure esbuild is available
+if [ ! -f "node_modules/.bin/esbuild" ]; then
+  echo "[bootstrap] Installing esbuild..."
+  npm install esbuild --save-dev 2>&1
+fi
+
+# Build frontend to dist/v2 (fresh directory, no cache)
+echo "[bootstrap] Building frontend to dist/v2..."
+rm -rf dist/v2
+npx vite build 2>&1
+
+# Run post-build cache busting
+echo "[bootstrap] Running post-build..."
+node scripts/post-build.mjs 2>&1 || true
+
+# Build server bundle to NEW filename to bypass cache
+echo "[bootstrap] Building server..."
+node_modules/.bin/esbuild api/boot.ts --platform=node --bundle --format=esm --outfile=dist/server.js --tsconfig=tsconfig.server.json --banner:js="import { createRequire } from 'module';const require = createRequire(import.meta.url);" 2>&1
+
+echo "[bootstrap] Starting server..."
+node dist/server.js
