@@ -1,3 +1,26 @@
-*.js.map
-*.d.ts
+# Dependencies
 node_modules/
+
+# Build output
+dist/
+
+# Environment
+.env
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Cache
+*.cache/
+.cache/
