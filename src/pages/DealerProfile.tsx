@@ -27,7 +27,7 @@ function maskEmail(email: string): string {
 
 /* ─── Share Catalog Component ─── */
 function ShareCatalog({ dealerName, city, slug, canonicalUrl, logo }: { dealerName: string; city: string; slug: string; canonicalUrl: string; logo?: string }) {
-  const [show, setShow] = useState(false);
+  const [showModal, setShowModal] = useState(false);
   const [copied, setCopied] = useState(false);
   const { showToast } = useToast();
 
@@ -38,7 +38,7 @@ function ShareCatalog({ dealerName, city, slug, canonicalUrl, logo }: { dealerNa
   const shareOptions = [
     { name: "WhatsApp", icon: MessageCircle, color: "bg-green-500 hover:bg-green-600", url: `https://wa.me/?text=${encodedText}%20${encodedUrl}` },
     { name: "Facebook", icon: Facebook, color: "bg-blue-600 hover:bg-blue-700", url: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}` },
-    { name: "Twitter / X", icon: Twitter, color: "bg-gray-900 hover:bg-black", url: `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}` },
+    { name: "X", icon: Twitter, color: "bg-gray-900 hover:bg-black", url: `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}` },
     { name: "Telegram", icon: Send, color: "bg-sky-500 hover:bg-sky-600", url: `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}` },
     { name: "LinkedIn", icon: Linkedin, color: "bg-blue-700 hover:bg-blue-800", url: `https://www.linkedin.com/sharing/share-offsite/?url=${encodedUrl}` },
     { name: "Email", icon: MailIcon, color: "bg-red-500 hover:bg-red-600", url: `mailto:?subject=${encodeURIComponent(`${dealerName} - Used Car Catalog`)}&body=${encodedText}%0A%0A${encodedUrl}` },
@@ -46,43 +46,84 @@ function ShareCatalog({ dealerName, city, slug, canonicalUrl, logo }: { dealerNa
   ];
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(canonicalUrl).then(() => {
-      setCopied(true);
-      showToast("Link copied to clipboard!", "success");
-      setTimeout(() => setCopied(false), 3000);
-    }).catch(() => showToast("Failed to copy link", "error"));
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(canonicalUrl).then(() => {
+        setCopied(true);
+        showToast("Link copied!", "success");
+        setTimeout(() => setCopied(false), 3000);
+      }).catch(() => {
+        fallbackCopy();
+      });
+    } else {
+      fallbackCopy();
+    }
   };
 
-  const handleNativeShare = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: `${dealerName} - Car Catalog`, text, url: canonicalUrl });
-      } catch { /* user cancelled */ }
+  const fallbackCopy = () => {
+    const ta = document.createElement("textarea");
+    ta.value = canonicalUrl;
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+      setCopied(true);
+      showToast("Link copied!", "success");
+      setTimeout(() => setCopied(false), 3000);
+    } catch {
+      showToast("Copy failed. Please copy manually.", "error");
+    }
+    document.body.removeChild(ta);
+  };
+
+  const handleOpenShare = () => {
+    if (typeof navigator !== "undefined" && navigator.share) {
+      navigator.share({
+        title: `${dealerName} - Car Catalog | Availcar`,
+        text: text,
+        url: canonicalUrl,
+      }).catch(() => {
+        setShowModal(true);
+      });
     } else {
-      setShow(true);
+      setShowModal(true);
     }
   };
 
   return (
-    <>
-      {/* Share Button */}
-      <Button onClick={handleNativeShare} variant="outline" className="w-full border-[#F97316] text-[#F97316] hover:bg-orange-50 rounded-xl gap-2">
-        <Share2 className="w-4 h-4" /> Share Catalog
-      </Button>
+    <div>
+      <button
+        onClick={handleOpenShare}
+        className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border-2 border-[#F97316] text-[#F97316] font-medium hover:bg-orange-50 transition-colors"
+      >
+        <Share2 className="w-4 h-4" />
+        Share Catalog
+      </button>
 
-      {/* Share Modal */}
-      {show && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => setShow(false)}>
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-bold text-gray-900">Share Catalog</h3>
-              <button onClick={() => setShow(false)} className="p-1 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5 text-gray-400" /></button>
-            </div>
+      {showModal && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/60 flex items-center justify-center p-4"
+          onClick={() => setShowModal(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl relative"
+            onClick={(e: React.MouseEvent) => e.stopPropagation()}
+          >
+            <button
+              onClick={() => setShowModal(false)}
+              className="absolute top-3 right-3 p-1.5 hover:bg-gray-100 rounded-lg transition-colors"
+            >
+              <X className="w-5 h-5 text-gray-400" />
+            </button>
 
-            {/* Dealer Preview */}
+            <h3 className="text-lg font-bold text-gray-900 mb-4 pr-8">Share Catalog</h3>
+
             <div className="flex items-center gap-3 bg-gray-50 rounded-xl p-3 mb-4">
-              <div className="w-12 h-12 rounded-lg bg-white overflow-hidden shrink-0">
-                <img src={logo || "/cars/default-car.jpg"} alt={dealerName} className="w-full h-full object-cover" />
+              <div className="w-12 h-12 rounded-lg bg-white overflow-hidden shrink-0 flex items-center justify-center border border-gray-100">
+                {logo ? (
+                  <img src={logo} alt={dealerName} className="w-full h-full object-cover" />
+                ) : (
+                  <Store className="w-6 h-6 text-[#F97316]" />
+                )}
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-semibold text-gray-900 truncate">{dealerName}</p>
@@ -90,29 +131,51 @@ function ShareCatalog({ dealerName, city, slug, canonicalUrl, logo }: { dealerNa
               </div>
             </div>
 
-            {/* Social Share Grid */}
             <div className="grid grid-cols-4 gap-3 mb-4">
-              {shareOptions.map(opt => (
-                <a key={opt.name} href={opt.url} target="_blank" rel="noopener noreferrer" className="flex flex-col items-center gap-1 group">
-                  <div className={`w-12 h-12 ${opt.color} text-white rounded-xl flex items-center justify-center transition-transform group-hover:scale-105`}>
+              {shareOptions.map((opt) => (
+                <a
+                  key={opt.name}
+                  href={opt.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex flex-col items-center gap-1.5 group py-1"
+                >
+                  <div className={`w-11 h-11 ${opt.color} text-white rounded-xl flex items-center justify-center transition-transform group-hover:scale-110 shadow-sm`}>
                     <opt.icon className="w-5 h-5" />
                   </div>
-                  <span className="text-[10px] text-gray-600">{opt.name}</span>
+                  <span className="text-[10px] text-gray-600 font-medium">{opt.name}</span>
                 </a>
               ))}
             </div>
 
-            {/* Copy Link */}
-            <div className="flex items-center gap-2 bg-gray-50 rounded-xl p-2">
-              <input type="text" value={canonicalUrl} readOnly className="flex-1 bg-transparent text-xs text-gray-600 outline-none px-2 truncate" />
-              <button onClick={handleCopy} className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${copied ? "bg-green-500 text-white" : "bg-[#F97316] text-white hover:bg-[#ea580c]"}`}>
-                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+            <div className="flex items-center gap-2 bg-gray-50 rounded-xl p-2 border border-gray-100">
+              <input
+                type="text"
+                value={canonicalUrl}
+                readOnly
+                className="flex-1 bg-transparent text-xs text-gray-500 outline-none px-2 truncate"
+              />
+              <button
+                onClick={handleCopy}
+                className={`shrink-0 px-3 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-1 ${
+                  copied ? "bg-green-500 text-white" : "bg-[#F97316] text-white hover:bg-[#ea580c]"
+                }`}
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" /> Copied
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" /> Copy
+                  </>
+                )}
               </button>
             </div>
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
